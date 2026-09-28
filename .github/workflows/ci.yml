@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar dependencias del sistema (winit/GL + rfd/GTK)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-3-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libssl-dev libgl1-mesa-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --locked
+      - name: Build release
+        run: cargo build --locked --release
+      - name: Subir binario Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: logviewer-linux-x86_64
+          path: target/release/logviewer
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Instalar WiX Toolset 3.14 (para cargo-wix)
+        run: choco install wixtoolset --version=3.14.1 -y
+      - name: Instalar cargo-wix
+        run: cargo install cargo-wix --locked
+      - name: Tests
+        run: cargo test --locked
+      - name: Build MSI
+        run: |
+          $env:PATH = "C:\Program Files (x86)\WiX Toolset v3.14\bin;" + $env:PATH
+          cargo wix
+      - name: Subir MSI
+        uses: actions/upload-artifact@v4
+        with:
+          name: logviewer-windows-msi
+          path: target/wix/*.msi
