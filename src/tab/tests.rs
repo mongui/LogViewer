@@ -329,9 +329,13 @@ fn truncate_empties_the_file_and_reloads() {
     let mut perms = std::fs::metadata(&p).unwrap().permissions();
     perms.set_readonly(true);
     std::fs::set_permissions(&p, perms.clone()).unwrap();
-    tab.truncate_file();
-    assert_eq!(std::fs::metadata(&p).unwrap().len(), 2);
-    assert_eq!(tab.status, tf("status.truncate_readonly", &[&p.display()]));
+    // root (CI containers) can write to read-only files: nothing to check.
+    let enforced = cfg!(windows) || std::fs::OpenOptions::new().write(true).open(&p).is_err();
+    if enforced {
+        tab.truncate_file();
+        assert_eq!(std::fs::metadata(&p).unwrap().len(), 2);
+        assert_eq!(tab.status, tf("status.truncate_readonly", &[&p.display()]));
+    }
     #[allow(clippy::permissions_set_readonly_false)]
     perms.set_readonly(false);
     std::fs::set_permissions(&p, perms).unwrap();
