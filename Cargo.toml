@@ -1,20 +1,27 @@
 [package]
 name = "logviewer"
-version = "0.1.0"
+version = "1.0.2"
 edition = "2024"
-description = "LogViewer"
+description = "Desktop log viewer with regex columns, live tail and filters"
 authors = ["Gontzal Goikoetxea"]
-license = "MIT"
-
-[package.metadata.wix]
-upgrade-guid = "0CD99C8C-7511-4A5D-B931-FE880AD2A22A"
-# IMPORTANTE: no regenerar este GUID; identifica el producto en Windows Installer.
+license = "Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/mongui/LogViewer"
+keywords = ["log", "viewer", "tail", "egui", "regex"]
+categories = ["development-tools", "gui"]
 
 [package.metadata.packager]
 product_name = "LogViewer"
 identifier = "com.mongui.logviewer"
 category = "Utility"
 formats = ["nsis"]
+
+# The installer associates .log files with LogViewer (Open with / double
+# click); Explorer launches `logviewer.exe "<path>"`.
+[[package.metadata.packager.file-associations]]
+extensions = ["log"]
+name = "Log file"
+description = "Log file"
 
 [dependencies]
 crossbeam-channel = "0.5.17"
@@ -23,14 +30,21 @@ eframe = { version = "0.36.2", features = ["glow"] }
 egui = "0.36.2"
 egui_extras = "0.36.2"
 encoding_rs = "0.8.42"
-encoding_rs_io = "0.1.8"
-memmap2 = "0.9.11"
+flate2 = "1.1.10"
 notify = "8.2.0"
+raw-window-handle = "0.6"
 regex = "1.13.1"
-rfd = "0.17.2"
+# GTK3 backend: works without xdg-desktop-portal (WSL, minimal desktops).
+rfd = { version = "0.17.2", default-features = false, features = ["gtk3"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 
-# Incrusta el icono en el .exe (solo al compilar para Windows).
+# Embeds the icon in the .exe (only when building for Windows).
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Diagnostics_Debug", "Win32_System_SystemInformation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

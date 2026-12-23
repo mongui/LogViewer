@@ -1,5 +1,1 @@
 /target
-/Logs
-
-# Script de subida FTP con credenciales
-packaging/upload_ftp.bat

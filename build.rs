@@ -1,6 +1,5 @@
-// Incrusta el icono en el ejecutable de Windows (Explorador, accesos
-// directos, barra de tareas). En Linux los binarios no llevan icono: se usa
-// el .desktop de packaging/linux.
+// Embeds the icon in the Windows executable (Explorer, shortcuts, taskbar).
+// Linux binaries carry no icon: the .desktop file of packaging/linux is used.
 fn main() {
     println!("cargo:rerun-if-changed=icons/logviewer.ico");
     #[cfg(windows)]
@@ -8,6 +7,6 @@ fn main() {
         winresource::WindowsResource::new()
             .set_icon("icons/logviewer.ico")
             .compile()
-            .expect("no se pudo incrustar el icono en el ejecutable");
+            .expect("failed to embed the icon in the executable");
     }
 }

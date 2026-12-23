@@ -1,9 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=LogViewer
-Comment=Visor de logs con columnas por regex, tail en vivo y filtros
+Comment=Log viewer with regex columns, live tail and filters
+Comment[es]=Visor de logs con columnas por regex, tail en vivo y filtros
 Exec=logviewer %f
 Icon=logviewer
 Terminal=false
 Categories=Utility;Development;
+MimeType=text/x-log;
 StartupWMClass=logviewer
