@@ -21,6 +21,7 @@ impl eframe::App for LogViewerApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let ctx = &ctx;
+        self.apply_theme(ctx);
         self.install_native_drop(ctx, frame);
         self.drain_instance_requests(ctx);
         let poll_every = self.background_work(ctx);
@@ -316,16 +317,9 @@ impl LogViewerApp {
     /// Central area: tabs, controls and the grid.
     fn central_panel_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         egui::CentralPanel::default().show(ui, |ui| {
-            let strip = self.tabs_strip_ui(ui);
-            // Line below the tabs, touching them.
-            let y = strip.bottom() + 0.5;
-            ui.painter().hline(
-                ui.max_rect().x_range(),
-                y,
-                ui.visuals().widgets.noninteractive.bg_stroke,
-            );
+            self.tabs_strip_ui(ui);
             if self.settings.show_controls {
-                self.controls_ui(ui, ctx);
+                ui.scope(|ui| self.controls_ui(ui, ctx));
                 ui.separator();
             }
             let tab = self.active_tab();

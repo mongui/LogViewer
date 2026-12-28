@@ -9,7 +9,7 @@ use egui::Color32;
 use egui_extras::{Column, TableBuilder, TableRow};
 use regex::Regex;
 
-use super::modal::{modal_title, movable_modal};
+use super::modal::{cancel_button, modal};
 use super::{LogViewerApp, bookmark_colors, file_key, style};
 use crate::config::settings;
 use crate::i18n::{t, tf};
@@ -19,6 +19,9 @@ pub(super) use cells::cell_job;
 use cells::{CellAction, CellLook, CellMenu, cell_lines, grid_cell};
 #[cfg(test)]
 pub(super) use cells::{DEFAULT_LOOK, highlighted_job};
+
+/// Padding of the cells.
+const CELL_PADDING: egui::Vec2 = egui::vec2(6.0, 4.0);
 
 /// Font metrics and level colors of the grid in a frame.
 struct GridStyle {
@@ -386,7 +389,10 @@ impl LogViewerApp {
             .id_salt(("log_hscroll", uid))
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                // Denser than the rest of the UI: as many rows as possible.
                 ui.spacing_mut().interact_size.y = style.row_h;
+                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.spacing_mut().button_padding = CELL_PADDING;
                 // Grid font (Preferences): normal text, buttons (cells) and
                 // the line number.
                 for (text_style, font) in ui.style_mut().text_styles.iter_mut() {
@@ -618,7 +624,7 @@ impl LogViewerApp {
         budget: Duration,
     ) -> bool {
         let start = Instant::now();
-        let pad = ctx.global_style().spacing.button_padding.x;
+        let pad = CELL_PADDING.x;
         // Same cell truncation as in the grid (the color doesn't change the
         // height).
         let look = CellLook {
@@ -768,12 +774,11 @@ impl LogViewerApp {
         };
         let (mut go, mut cancel) = (false, false);
         let total = self.active_tab().store.lines();
-        let m = movable_modal("goto_line_modal").show(ctx, |ui| {
-            modal_title(ui, t("goto.title"));
+        let m = modal("goto_line_modal", t("goto.title"), 360.0).show(ctx, |ui| {
             ui.label(tf("goto.label", &[&total]));
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
             let resp = ui
-                .add(style::input(&mut text).desired_width(160.0))
+                .add(style::input(&mut text).desired_width(f32::INFINITY))
                 .on_hover_text(t("tip.goto_input"));
             resp.request_focus();
             // Digits only.
@@ -781,21 +786,18 @@ impl LogViewerApp {
             if enter && (resp.has_focus() || resp.lost_focus()) {
                 go = true;
             }
-            ui.horizontal(|ui| {
+            rust_ui::dialog_footer(ui, |ui| {
                 if ui
-                    .add_enabled(!text.is_empty(), egui::Button::new(t("goto.go")))
+                    .add_enabled_ui(!text.is_empty(), |ui| {
+                        rust_ui::primary_button(ui, t("goto.go"))
+                    })
+                    .inner
                     .on_hover_text(t("tip.goto_go"))
                     .clicked()
                 {
                     go = true;
                 }
-                if ui
-                    .button(t("common.cancel"))
-                    .on_hover_text(t("tip.cancel"))
-                    .clicked()
-                {
-                    cancel = true;
-                }
+                cancel = cancel_button(ui);
             });
         });
         if go && let Ok(line) = text.parse::<u64>() {

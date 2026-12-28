@@ -12,7 +12,7 @@ impl LogViewerApp {
         let height = self.settings.histogram_height.clamp(16.0, 400.0);
         let lc = self.settings.level_colors;
         let (c_err, c_warn) = (style::rgb(lc.error), style::rgb(lc.warn));
-        let c_other = ui.visuals().selection.bg_fill;
+        let c_other = style::theme(ui).accent;
         let tab = &mut self.tabs[self.active];
         let Some(h) = tab.histogram() else {
             return;

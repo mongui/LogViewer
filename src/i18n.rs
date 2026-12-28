@@ -54,6 +54,47 @@ pub fn set_language(code: &str) {
     }
 }
 
+/// Texts of the rust-ui widgets (context menu of the text fields, ✕ of the
+/// dialogs) in a language. They must be `'static`: that's why they aren't in
+/// the .ini files.
+pub fn widget_strings(code: &str) -> rust_ui::Strings {
+    use rust_ui::Strings;
+    match code {
+        "es" => Strings::SPANISH,
+        "pt" => Strings {
+            undo: "Anular",
+            cut: "Cortar",
+            copy: "Copiar",
+            paste: "Colar",
+            delete: "Eliminar",
+            select_all: "Selecionar tudo",
+            delete_key: "Del",
+            close: "Fechar",
+        },
+        "fr" => Strings {
+            undo: "Annuler",
+            cut: "Couper",
+            copy: "Copier",
+            paste: "Coller",
+            delete: "Supprimer",
+            select_all: "Tout sélectionner",
+            delete_key: "Suppr",
+            close: "Fermer",
+        },
+        "eu" => Strings {
+            undo: "Desegin",
+            cut: "Ebaki",
+            copy: "Kopiatu",
+            paste: "Itsatsi",
+            delete: "Ezabatu",
+            select_all: "Hautatu dena",
+            delete_key: "Ezab",
+            close: "Itxi",
+        },
+        _ => Strings::ENGLISH,
+    }
+}
+
 /// Text of `key` in the current language (the key itself if missing).
 pub fn t(key: &str) -> String {
     let cur = CURRENT.read().unwrap_or_else(|e| e.into_inner());

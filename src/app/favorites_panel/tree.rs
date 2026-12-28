@@ -37,7 +37,10 @@ fn drop_fraction(ctx: &egui::Context, rect: &egui::Rect) -> f32 {
 /// Marks where the dragged node would land: a line above/below the row
 /// (reorder) or a box (inside a folder). No row background.
 fn paint_drop_hint(ui: &egui::Ui, rect: egui::Rect, frac: f32, folder: bool) {
-    let stroke = egui::Stroke::new(2.0, ui.visuals().selection.stroke.color);
+    // On a colored panel (`Theme::bar`) the accent wouldn't be visible.
+    let theme = style::theme(ui);
+    let color = theme.bar.map_or(theme.accent, |bar| bar.text);
+    let stroke = egui::Stroke::new(2.0, color);
     let painter = ui.painter();
     if folder && (0.33..=0.66).contains(&frac) {
         painter.rect_stroke(rect, 4.0, stroke, egui::StrokeKind::Inside);
@@ -67,6 +70,12 @@ impl LogViewerApp {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                // More compact rows than the theme's (30 px instead of 42),
+                // with most of the space inside the item.
+                let spacing = ui.spacing_mut();
+                spacing.interact_size.y = 28.0;
+                spacing.item_spacing.y = 2.0;
+                spacing.button_padding = egui::vec2(10.0, 4.0);
                 let root_ids: Vec<u64> = self.favorites.roots.iter().map(|n| n.id()).collect();
                 for id in root_ids {
                     self.fav_node_ui(ui, ctx, id);
@@ -361,6 +370,7 @@ impl LogViewerApp {
     ) -> FavAction {
         let mut act = FavAction::None;
         resp.context_menu(|ui| {
+            rust_ui::menu_style(ui);
             if !is_folder
                 && ui
                     .button(t("fav.menu_open"))
@@ -434,8 +444,12 @@ impl LogViewerApp {
         }
         let mut done = false;
         let mut cancel = false;
-        ui.add(style::input(&mut self.fav.name_buf))
-            .on_hover_text(t("tip.fav_rename_input"));
+        ui.scope(|ui| {
+            // The field keeps the normal colors on a colored panel.
+            *ui.visuals_mut() = ctx.global_style().visuals.clone();
+            ui.add(style::input(&mut self.fav.name_buf).desired_width(f32::INFINITY))
+                .on_hover_text(t("tip.fav_rename_input"));
+        });
         if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
             done = true;
         }

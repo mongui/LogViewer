@@ -49,6 +49,7 @@ impl LogViewerApp {
     /// Switches to hide/show columns (grid header menu and Columns button).
     /// Returns the requested change: (column, hide).
     pub(super) fn columns_menu_ui(&self, ui: &mut egui::Ui) -> Option<(String, bool)> {
+        rust_ui::menu_style(ui);
         let tab = self.active_tab();
         let visible = tab
             .compiled

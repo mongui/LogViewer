@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::LogViewerApp;
-use super::modal::{modal_title, movable_modal};
+use super::modal::{cancel_button, modal};
 use crate::i18n::{t, tf};
 use crate::log::gz;
 use crate::platform::{instance, native_drop};
@@ -256,13 +256,12 @@ impl LogViewerApp {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
         let (mut all, mut only, mut cancel) = (false, false, false);
-        let m = movable_modal("rotated_modal").show(ctx, |ui| {
-            ui.set_max_width(520.0);
-            modal_title(ui, t("rotated.title"));
+        let m = modal("rotated_modal", t("rotated.title"), 540.0).show(ctx, |ui| {
             ui.add(
                 egui::Label::new(tf("rotated.question", &[&pending.siblings.len(), &name])).wrap(),
             );
             egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
                 for p in pending.siblings.iter().take(8) {
                     ui.monospace(
                         p.file_name()
@@ -274,9 +273,8 @@ impl LogViewerApp {
                     ui.monospace(format!("… (+{})", pending.siblings.len() - 8));
                 }
             });
-            ui.horizontal(|ui| {
-                if ui
-                    .button(t("rotated.load_all"))
+            rust_ui::dialog_footer(ui, |ui| {
+                if rust_ui::primary_button(ui, t("rotated.load_all"))
                     .on_hover_text(t("tip.rotated_load_all"))
                     .clicked()
                 {
@@ -289,13 +287,7 @@ impl LogViewerApp {
                 {
                     only = true;
                 }
-                if ui
-                    .button(t("common.cancel"))
-                    .on_hover_text(t("tip.cancel"))
-                    .clicked()
-                {
-                    cancel = true;
-                }
+                cancel = cancel_button(ui);
             });
         });
         if !(all || only || cancel || m.should_close()) {
@@ -389,27 +381,13 @@ impl LogViewerApp {
             }
         };
         let mut cancel = false;
-        movable_modal("load_progress_modal").show(ctx, |ui| {
-            ui.set_width(380.0);
-            modal_title(ui, title);
+        let m = modal("load_progress_modal", title, 420.0).show(ctx, |ui| {
             ui.label(label);
-            ui.add(
-                egui::ProgressBar::new(progress)
-                    .show_percentage()
-                    .animate(true),
-            );
-            ui.add_space(4.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                if ui
-                    .button(t("common.cancel"))
-                    .on_hover_text(t("tip.cancel"))
-                    .clicked()
-                {
-                    cancel = true;
-                }
-            });
+            rust_ui::progress_bar(ui, "load_progress", progress);
+            rust_ui::dialog_footer(ui, |ui| cancel = cancel_button(ui));
         });
-        if cancel {
+        // Not with Esc or a click outside: it would cancel by accident.
+        if cancel || m.close_clicked() {
             match loading_tab {
                 Some(uid) => self.cancel_opening(uid),
                 None => self.cancel_gz_open(),
@@ -516,7 +494,7 @@ impl LogViewerApp {
             egui::Order::Foreground,
             egui::Id::new("external_drop_overlay"),
         ));
-        let accent = ctx.global_style().visuals.selection.bg_fill;
+        let accent = rust_ui::theme::current(ctx).accent;
         painter.rect_filled(zone.shrink(2.0), 6.0, accent.gamma_multiply(0.25));
         painter.rect_stroke(
             zone.shrink(2.0),

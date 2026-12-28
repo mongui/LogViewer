@@ -61,9 +61,12 @@ pub fn grid_cell(
     if ui.is_rect_visible(rect) {
         let visuals = ui.visuals();
         let color = if selected {
-            ui.painter()
-                .rect_filled(rect, 2.0, visuals.selection.bg_fill);
-            visuals.strong_text_color()
+            ui.painter().rect_filled(
+                rect,
+                rust_ui::theme::WIDGET_ROUNDING,
+                visuals.selection.bg_fill,
+            );
+            visuals.selection.stroke.color
         } else {
             visuals.text_color()
         };
@@ -263,6 +266,7 @@ impl CellMenu<'_> {
     pub fn show(&self, resp: &egui::Response, cell: &str, action: &mut Option<CellAction>) {
         let row = self.row;
         resp.context_menu(|ui| {
+            rust_ui::menu_style(ui);
             // Bookmark: one square per color; with a bookmark, also remove it.
             ui.horizontal(|ui| {
                 ui.label(t("grid.bookmark"));

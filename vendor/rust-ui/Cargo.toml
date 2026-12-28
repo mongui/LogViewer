@@ -1,0 +1,18 @@
+[package]
+name = "rust-ui"
+version = "0.1.1"
+edition = "2024"
+description = "Theme, Material Symbols icons and reusable egui widgets for desktop apps."
+repository = "https://garage.altia.es/ggoikoetxea/rust-ui"
+rust-version = "1.85"
+
+[dependencies]
+arboard = "3.7.0"
+egui_0_36 = { package = "egui", version = "0.36", optional = true }
+egui_extras_0_36 = { package = "egui_extras", version = "0.36", optional = true, default-features = false }
+
+# Pick the egui version of your app: `rust-ui = { ..., default-features = false, features = ["egui-0_31"] }`.
+# If several are enabled, the oldest one wins.
+[features]
+default = ["egui-0_36"]
+egui-0_36 = ["dep:egui_0_36", "dep:egui_extras_0_36"]

@@ -7,7 +7,7 @@ mod tree;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use super::modal::{Confirm, ConfirmModal, modal_title, movable_modal};
+use super::modal::{Confirm, ConfirmModal, cancel_button, modal};
 use super::{LogViewerApp, icons, style};
 use crate::config::favorites::{self, FavNode, Favorite, FavoritesFile};
 use crate::config::settings;
@@ -318,7 +318,11 @@ impl LogViewerApp {
         let panel = egui::Panel::left("favorites_panel")
             .resizable(true)
             .default_size(self.settings.favorites_width)
-            .show(ui, |ui| self.favorites_panel_ui(ui, ctx));
+            .frame(rust_ui::bar_frame(ctx))
+            .show(ui, |ui| {
+                rust_ui::bar_style(ui);
+                self.favorites_panel_ui(ui, ctx);
+            });
         self.fav.panel_rect = Some(panel.response.rect);
         // Saves the width when resizing ends (when the mouse is released).
         let width = panel.response.rect.width().round();
@@ -372,40 +376,34 @@ impl LogViewerApp {
         }
         let mut create = false;
         let mut cancel = false;
-        let m = movable_modal("new_folder_modal").show(ctx, |ui| {
-            modal_title(ui, t("fav.new_folder_title"));
+        let m = modal("new_folder_modal", t("fav.new_folder_title"), 380.0).show(ctx, |ui| {
             ui.label(t("fav.new_folder_label"));
             // Enter is read before drawing the field: the TextEdit consumes
             // it when losing focus and afterwards it no longer shows as
             // pressed.
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
             let resp = ui
-                .add(style::input(&mut self.fav.name_buf))
+                .add(style::input(&mut self.fav.name_buf).desired_width(f32::INFINITY))
                 .on_hover_text(t("tip.folder_name"));
             if enter && (resp.has_focus() || resp.lost_focus()) {
                 create = true;
             }
             resp.request_focus();
             let empty = self.fav.name_buf.trim().is_empty();
-            ui.horizontal(|ui| {
+            if empty {
+                ui.small(t("fav.name_needed"));
+            }
+            rust_ui::dialog_footer(ui, |ui| {
                 if ui
-                    .add_enabled(!empty, egui::Button::new(t("fav.create")))
+                    .add_enabled_ui(!empty, |ui| rust_ui::primary_button(ui, t("fav.create")))
+                    .inner
                     .on_hover_text(t("tip.folder_create"))
                     .clicked()
                 {
                     create = true;
                 }
-                if ui
-                    .button(t("common.cancel"))
-                    .on_hover_text(t("tip.cancel"))
-                    .clicked()
-                {
-                    cancel = true;
-                }
+                cancel = cancel_button(ui);
             });
-            if empty {
-                ui.small(t("fav.name_needed"));
-            }
         });
         if create {
             let name = self.fav.name_buf.trim().to_string();
@@ -441,7 +439,7 @@ impl LogViewerApp {
             title: t("fav.remove_title"),
             confirm: t("fav.remove_confirm"),
             confirm_tip: t("tip.fav_remove_confirm"),
-            max_width: None,
+            width: 420.0,
         }
         .show(ctx, |ui| {
             ui.label(question);

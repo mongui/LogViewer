@@ -31,7 +31,7 @@ fn write_lines(path: &Path, n: usize, tag: &str) {
 /// Context with the app style, as in the real app.
 fn styled_ctx() -> egui::Context {
     let ctx = egui::Context::default();
-    style::apply(&ctx);
+    style::apply(&ctx, true);
     ctx
 }
 
@@ -814,8 +814,8 @@ fn modals_can_be_dragged() {
         (before.center() - egui::pos2(500.0, 350.0)).length() < 2.0,
         "it starts centered: {before:?}"
     );
-    // Press on the title bar, on the right (outside the text), and drag.
-    let start = egui::pos2(before.max.x - 12.0, before.min.y + 14.0);
+    // Press on the title bar, between the text and the ✕, and drag.
+    let start = egui::pos2(before.max.x - 80.0, before.min.y + 14.0);
     let end = start + egui::vec2(-150.0, -100.0);
     let button = |pos, pressed| egui::Event::PointerButton {
         pos,

@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::modal::{modal_title, movable_modal};
+use super::modal::modal;
 use super::{LogViewerApp, bookmark_colors, icons, style};
 use crate::config::settings::{self, Settings};
 use crate::i18n::{self, t, tf};
@@ -50,7 +50,7 @@ fn section(ui: &mut egui::Ui, title: &str) {
 
 /// Two-column grid of label + control used by the groups.
 fn grid(id: &str) -> egui::Grid {
-    egui::Grid::new(id).num_columns(2).spacing([12.0, 8.0])
+    rust_ui::grid(id, 2)
 }
 
 impl LogViewerApp {
@@ -72,10 +72,7 @@ impl LogViewerApp {
         let mut close = false;
         let mut clean_now = false;
         let mut pick_dir = false;
-        let m = movable_modal("prefs_modal").show(ctx, |ui| {
-            ui.set_width(720.0);
-            modal_title(ui, icons::with(icons::SETTINGS, &t("prefs.title")));
-            ui.separator();
+        let m = modal("prefs_modal", t("prefs.title"), 820.0).show(ctx, |ui| {
             // Fixed height: the modal doesn't change size when changing group.
             let height = (ctx.content_rect().height() * 0.65).clamp(240.0, 520.0);
             // Fixed height area: the vertical separator takes the available
@@ -85,16 +82,26 @@ impl LogViewerApp {
                 ui.set_height(height);
                 // Left: the groups.
                 ui.vertical(|ui| {
-                    ui.set_width(170.0);
-                    for (k, key) in PREFS_PAGES.iter().enumerate() {
-                        if ui.selectable_label(self.prefs.page == k, t(key)).clicked() {
-                            self.prefs.page = k;
-                        }
-                    }
+                    ui.set_width(190.0);
+                    // They scroll if the window is too low for all of them.
+                    egui::ScrollArea::vertical()
+                        .id_salt("prefs_groups")
+                        .max_height(height)
+                        .show(ui, |ui| {
+                            rust_ui::nav_list(ui, |ui| {
+                                for (k, key) in PREFS_PAGES.iter().enumerate() {
+                                    if ui.selectable_label(self.prefs.page == k, t(key)).clicked() {
+                                        self.prefs.page = k;
+                                    }
+                                }
+                            });
+                        });
                 });
                 ui.separator();
                 // Right: the chosen group.
                 ui.vertical(|ui| {
+                    // With the one of the theme the sliders widened the modal.
+                    ui.spacing_mut().slider_width = 220.0;
                     egui::ScrollArea::vertical()
                         .id_salt(("prefs_page", self.prefs.page))
                         .min_scrolled_height(height)
@@ -122,7 +129,7 @@ impl LogViewerApp {
                 });
             });
             ui.separator();
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+            rust_ui::dialog_footer(ui, |ui| {
                 if ui
                     .button(t("common.close"))
                     .on_hover_text(t("tip.close"))
@@ -160,9 +167,7 @@ impl LogViewerApp {
         let s = &self.settings;
         if s.language != before.language {
             i18n::set_language(&s.language);
-        }
-        if s.theme != before.theme {
-            self.apply_theme(ctx);
+            rust_ui::set_strings(ctx, i18n::widget_strings(&s.language));
         }
         if s.always_on_top != before.always_on_top {
             self.apply_always_on_top(ctx);
@@ -256,20 +261,17 @@ fn general_page(ui: &mut egui::Ui, s: &mut Settings, status: &mut String) {
             .find(|(c, _, _)| *c == s.language)
             .map(|(_, n, _)| *n)
             .unwrap_or("?");
-        egui::ComboBox::from_id_salt("language_combo")
-            .selected_text(name)
-            .show_ui(ui, |ui| {
-                for (code, lang_name, _) in i18n::LANGUAGES {
-                    if ui
-                        .selectable_label(s.language == *code, *lang_name)
-                        .clicked()
-                    {
-                        s.language = code.to_string();
-                    }
+        style::combo(ui, "language_combo", name, |ui| {
+            for (code, lang_name, _) in i18n::LANGUAGES {
+                if ui
+                    .selectable_label(s.language == *code, *lang_name)
+                    .clicked()
+                {
+                    s.language = code.to_string();
                 }
-            })
-            .response
-            .on_hover_text(t("tip.language"));
+            }
+        })
+        .on_hover_text(t("tip.language"));
         ui.end_row();
 
         ui.label(t("prefs.theme"));
@@ -277,23 +279,21 @@ fn general_page(ui: &mut egui::Ui, s: &mut Settings, status: &mut String) {
             ("system", t("prefs.theme_system")),
             ("light", t("prefs.theme_light")),
             ("dark", t("prefs.theme_dark")),
+            ("corporate", t("prefs.theme_corporate")),
         ];
         let current = themes
             .iter()
             .find(|(k, _)| *k == s.theme)
             .map(|(_, n)| n.clone())
             .unwrap_or_default();
-        egui::ComboBox::from_id_salt("theme_combo")
-            .selected_text(current)
-            .show_ui(ui, |ui| {
-                for (k, n) in &themes {
-                    if ui.selectable_label(s.theme == *k, n).clicked() {
-                        s.theme = k.to_string();
-                    }
+        style::combo(ui, "theme_combo", current, |ui| {
+            for (k, n) in &themes {
+                if ui.selectable_label(s.theme == *k, n).clicked() {
+                    s.theme = k.to_string();
                 }
-            })
-            .response
-            .on_hover_text(t("tip.theme"));
+            }
+        })
+        .on_hover_text(t("tip.theme"));
         ui.end_row();
     });
     style::toggle_label(ui, &mut s.restore_tabs, t("prefs.restore_tabs"))
@@ -309,7 +309,7 @@ fn general_page(ui: &mut egui::Ui, s: &mut Settings, status: &mut String) {
         .on_hover_text(t("prefs.single_instance_tip"));
     ui.label(t("prefs.npp_path"));
     ui.horizontal(|ui| {
-        let browse_w = 90.0;
+        let browse_w = 120.0;
         let hint = if cfg!(windows) {
             r"C:\Program Files\Notepad++\notepad++.exe"
         } else {
@@ -337,7 +337,7 @@ fn general_page(ui: &mut egui::Ui, s: &mut Settings, status: &mut String) {
     });
     let npp = s.notepadpp_path.trim();
     if !npp.is_empty() && !Path::new(npp).is_file() {
-        ui.colored_label(ui.visuals().warn_fg_color, t("prefs.npp_missing"));
+        ui.colored_label(style::theme(ui).warning, t("prefs.npp_missing"));
     }
     if ui
         .button(t("prefs.default_app"))
@@ -363,8 +363,11 @@ fn grid_page(ui: &mut egui::Ui, s: &mut Settings, (lo, hi): (f32, f32)) {
     section(ui, &t("prefs.grid"));
     grid("prefs_grid").show(ui, |ui| {
         ui.label(t("prefs.font_size"));
-        ui.add(egui::Slider::new(&mut s.grid_font_size, lo..=hi).step_by(0.5))
-            .on_hover_text(t("tip.font_size"));
+        let size = &mut s.grid_font_size;
+        let slider = rust_ui::slider(ui, size, lo..=hi, "").on_hover_text(t("tip.font_size"));
+        if slider.changed() {
+            *size = ((*size * 2.0).round() / 2.0).clamp(lo, hi);
+        }
         ui.end_row();
         ui.label(t("prefs.font_range"));
         ui.horizontal(|ui| {
@@ -453,15 +456,17 @@ fn minimap_page(ui: &mut egui::Ui, s: &mut Settings) {
                 t("prefs.minimap_frame_never"),
             ];
             let m = &mut s.minimap_frame;
-            egui::ComboBox::from_id_salt("minimap_frame")
-                .selected_text(modes.get(*m as usize).cloned().unwrap_or_default())
-                .show_ui(ui, |ui| {
+            style::combo(
+                ui,
+                "minimap_frame",
+                modes.get(*m as usize).cloned().unwrap_or_default(),
+                |ui| {
                     for (k, label) in modes.iter().enumerate() {
-                        ui.selectable_value(m, k as u8, label);
+                        rust_ui::combo_option(ui, m, k as u8, label);
                     }
-                })
-                .response
-                .on_hover_text(t("tip.minimap_frame"));
+                },
+            )
+            .on_hover_text(t("tip.minimap_frame"));
             ui.end_row();
             ui.label(t("prefs.minimap_frame_color"));
             ui.color_edit_button_srgb(&mut s.minimap_frame_color)
@@ -556,17 +561,14 @@ fn histogram_page(ui: &mut egui::Ui, s: &mut Settings) {
             0 => t("prefs.auto"),
             m => timestamp::short_duration(m),
         };
-        egui::ComboBox::from_id_salt("histogram_bucket")
-            .selected_text(current)
-            .show_ui(ui, |ui| {
-                let b = &mut s.histogram_bucket_min;
-                ui.selectable_value(b, 0, t("prefs.auto"));
-                for m in [1, 5, 15, 30, 60, 180, 360, 720, 1440] {
-                    ui.selectable_value(b, m, timestamp::short_duration(m));
-                }
-            })
-            .response
-            .on_hover_text(t("tip.histogram_bucket"));
+        style::combo(ui, "histogram_bucket", current, |ui| {
+            let b = &mut s.histogram_bucket_min;
+            rust_ui::combo_option(ui, b, 0, t("prefs.auto"));
+            for m in [1, 5, 15, 30, 60, 180, 360, 720, 1440] {
+                rust_ui::combo_option(ui, b, m, timestamp::short_duration(m));
+            }
+        })
+        .on_hover_text(t("tip.histogram_bucket"));
         ui.end_row();
     });
 }
@@ -594,15 +596,12 @@ fn live_page(ui: &mut egui::Ui, s: &mut Settings) {
         let name = alert::SOUNDS
             .get(*kind as usize)
             .map_or(String::new(), |(key, _, _)| t(key));
-        egui::ComboBox::from_id_salt("alert_sound_kind")
-            .selected_text(name)
-            .show_ui(ui, |ui| {
-                for (k, (key, _, _)) in alert::SOUNDS.iter().enumerate() {
-                    ui.selectable_value(kind, k as u8, t(key));
-                }
-            })
-            .response
-            .on_hover_text(t("tip.alert_sound_kind"));
+        style::combo(ui, "alert_sound_kind", name, |ui| {
+            for (k, (key, _, _)) in alert::SOUNDS.iter().enumerate() {
+                rust_ui::combo_option(ui, kind, k as u8, t(key));
+            }
+        })
+        .on_hover_text(t("tip.alert_sound_kind"));
         if ui
             .button(t("prefs.alert_test"))
             .on_hover_text(t("tip.alert_test"))
@@ -633,15 +632,17 @@ fn live_page(ui: &mut egui::Ui, s: &mut Settings) {
             t("prefs.rotated_never"),
         ];
         let m = &mut s.rotated_mode;
-        egui::ComboBox::from_id_salt("rotated_mode")
-            .selected_text(modes.get(*m as usize).cloned().unwrap_or_default())
-            .show_ui(ui, |ui| {
+        style::combo(
+            ui,
+            "rotated_mode",
+            modes.get(*m as usize).cloned().unwrap_or_default(),
+            |ui| {
                 for (k, label) in modes.iter().enumerate() {
-                    ui.selectable_value(m, k as u8, label);
+                    rust_ui::combo_option(ui, m, k as u8, label);
                 }
-            })
-            .response
-            .on_hover_text(t("tip.rotated_mode"));
+            },
+        )
+        .on_hover_text(t("tip.rotated_mode"));
     });
 }
 
@@ -659,15 +660,12 @@ fn export_page(ui: &mut egui::Ui, s: &mut Settings) {
             .find(|(v, _)| *v == s.csv_separator)
             .map(|(_, n)| n.clone())
             .unwrap_or_default();
-        egui::ComboBox::from_id_salt("csv_separator")
-            .selected_text(current)
-            .show_ui(ui, |ui| {
-                for (v, n) in &seps {
-                    ui.selectable_value(&mut s.csv_separator, v.to_string(), n);
-                }
-            })
-            .response
-            .on_hover_text(t("tip.csv_separator"));
+        style::combo(ui, "csv_separator", current, |ui| {
+            for (v, n) in &seps {
+                rust_ui::combo_option(ui, &mut s.csv_separator, v.to_string(), n);
+            }
+        })
+        .on_hover_text(t("tip.csv_separator"));
         ui.end_row();
         ui.label(t("prefs.export_suffix"));
         ui.add(

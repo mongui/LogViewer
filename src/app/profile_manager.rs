@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use super::modal::{modal_title, movable_modal};
+use super::modal::modal;
 use super::{LogViewerApp, icons, style};
 use crate::config::{favorites, settings};
 use crate::i18n::{t, tf};
@@ -194,7 +194,7 @@ impl ProfileManager {
             320.0
         };
         ui.vertical(|ui| {
-            ui.set_width(240.0);
+            ui.set_width(325.0);
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .id_salt("pm_list")
@@ -246,7 +246,10 @@ impl ProfileManager {
                 }
                 let can_down = self.selected.is_some_and(|i| i < last);
                 if ui
-                    .add_enabled(can_down, egui::Button::new(icons::ARROW_DOWN))
+                    .add_enabled(
+                        can_down,
+                        egui::Button::new(icons::ARROW_DOWN),
+                    )
                     .on_hover_text(t("pm.move_down"))
                     .clicked()
                 {
@@ -271,15 +274,15 @@ impl ProfileManager {
         // Immediate warning (and Save disabled) if the name isn't valid:
         // empty, repeated or reserved.
         if let Some(problem) = name_problem {
-            ui.colored_label(ui.visuals().error_fg_color, problem);
+            ui.colored_label(style::theme(ui).danger, problem);
         }
         ui.add_space(4.0);
         ui.label(t("pm.regex"));
         ui.add(
-            egui::TextEdit::multiline(&mut self.pattern)
-                .desired_rows(8)
+            style::input(&mut self.pattern)
+                .rows(8)
                 .desired_width(f32::INFINITY)
-                .code_editor()
+                .code()
                 .hint_text(t("pm.regex_hint")),
         )
         .on_hover_text(t("tip.pm_regex"));
@@ -307,12 +310,12 @@ impl ProfileManager {
             ui.small(t("pm.columns_tip"));
         }
         if let Some((ok, msg)) = &self.msg {
-            let color = if *ok {
-                egui::Color32::LIGHT_GREEN
+            let (icon, color) = if *ok {
+                (rust_ui::icons::CHECK_CIRCLE, style::theme(ui).success)
             } else {
-                egui::Color32::RED
+                (rust_ui::icons::ERROR, style::theme(ui).danger)
             };
-            ui.colored_label(color, msg);
+            rust_ui::message(ui, icon, msg, color);
         } else if self.selected.is_none() {
             ui.small(t("pm.select_hint"));
         }
@@ -326,7 +329,10 @@ impl ProfileManager {
                 action = Some(PmAction::Save);
             }
             if ui
-                .add_enabled(can_save, egui::Button::new(t("pm.save_apply")))
+                .add_enabled_ui(can_save, |ui| {
+                    rust_ui::primary_button(ui, t("pm.save_apply"))
+                })
+                .inner
                 .on_hover_text(t("pm.save_apply_tip"))
                 .clicked()
             {
@@ -521,10 +527,7 @@ impl LogViewerApp {
         let mut action = None;
         let pm = &mut self.profile_manager;
         let profiles = &self.profiles;
-        let m = movable_modal("profile_manager").show(ctx, |ui| {
-            ui.set_width(760.0);
-            modal_title(ui, t("pm.title"));
-            ui.separator();
+        let m = modal("profile_manager", t("pm.title"), 960.0).show(ctx, |ui| {
             ui.horizontal_top(|ui| {
                 if let Some(a) = pm.list_ui(ui, profiles, default_idx) {
                     action = Some(a);
@@ -541,22 +544,15 @@ impl LogViewerApp {
                 pm.right_height = right.response.rect.height();
             });
             ui.separator();
-            // Fixed height row: a vertically centered `with_layout` claims all
-            // the available height and made the modal grow every frame.
-            let row = egui::vec2(ui.available_width(), style::CONTROL_HEIGHT);
-            ui.allocate_ui_with_layout(
-                row,
-                egui::Layout::right_to_left(egui::Align::Center),
-                |ui| {
-                    if ui
-                        .button(t("common.close"))
-                        .on_hover_text(t("tip.close"))
-                        .clicked()
-                    {
-                        action = Some(PmAction::Close);
-                    }
-                },
-            );
+            rust_ui::dialog_footer(ui, |ui| {
+                if ui
+                    .button(t("common.close"))
+                    .on_hover_text(t("tip.close"))
+                    .clicked()
+                {
+                    action = Some(PmAction::Close);
+                }
+            });
         });
         let mut close = m.should_close();
         match action {

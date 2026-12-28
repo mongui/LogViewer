@@ -107,11 +107,12 @@ impl LogViewerApp {
             title: t("del.title"),
             confirm: icons::with(icons::DELETE, &t("del.confirm")),
             confirm_tip: t("tip.delete_line_confirm"),
-            max_width: Some(520.0),
+            width: 540.0,
         }
         .show(ctx, |ui| {
             ui.add(egui::Label::new(tf("del.question", &[&line_no, &path.display()])).wrap());
             egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.add(egui::Label::new(egui::RichText::new(preview).monospace()).wrap());
             });
         });
@@ -145,7 +146,7 @@ impl LogViewerApp {
             confirm_tip: t("tip.clear_log_confirm"),
             // Long paths wrap into several lines instead of widening the
             // window.
-            max_width: Some(460.0),
+            width: 480.0,
         }
         .show(ctx, |ui| {
             ui.add(egui::Label::new(tf("clear.question", &[&path.display()])).wrap());

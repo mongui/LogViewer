@@ -98,6 +98,9 @@ pub struct LogViewerApp {
     gz_queue: VecDeque<PathBuf>,
     /// Preferences modal.
     prefs: PrefsState,
+    /// Theme applied and whether it follows the system. `None` until the
+    /// first.
+    applied_theme: Option<(rust_ui::Theme, bool)>,
 
     /// Single instance: active server and requests from other instances.
     instance: Option<instance::Server>,
@@ -110,9 +113,9 @@ impl LogViewerApp {
     /// restoring the session.
     pub fn new(cc: &eframe::CreationContext<'_>, files: Vec<PathBuf>) -> Self {
         icons::install(&cc.egui_ctx);
-        style::apply(&cc.egui_ctx);
         let settings = settings::load_settings();
         i18n::set_language(&settings.language);
+        rust_ui::set_strings(&cc.egui_ctx, i18n::widget_strings(&settings.language));
         let profiles = profile::load_profiles(&settings.deleted_builtins);
         let favorites = favorites::load_favorites();
         let mut app = Self::from_parts(profiles, settings, favorites, cc.egui_ctx.clone());
@@ -174,6 +177,7 @@ impl LogViewerApp {
             gz_open: None,
             gz_queue: VecDeque::new(),
             prefs: PrefsState::default(),
+            applied_theme: None,
             instance: None,
             instance_tx,
             instance_rx,
@@ -195,12 +199,34 @@ impl LogViewerApp {
 
     // ---------- preferences ----------
 
-    fn apply_theme(&self, ctx: &egui::Context) {
-        ctx.set_theme(match self.settings.theme.as_str() {
-            "light" => egui::ThemePreference::Light,
-            "dark" => egui::ThemePreference::Dark,
-            _ => egui::ThemePreference::System,
-        });
+    /// Applies the theme of the Preferences if it isn't the current one.
+    /// Called every frame: rust-ui sets a fixed mode, so when following the
+    /// system its changes are detected here.
+    fn apply_theme(&mut self, ctx: &egui::Context) {
+        use rust_ui::Theme;
+        let (theme, system) = match self.settings.theme.as_str() {
+            "light" => (Theme::LIGHT, false),
+            "dark" => (Theme::DARK, false),
+            "corporate" => (Theme::CORPORATE, false),
+            _ => {
+                let dark = ctx.system_theme() != Some(egui::Theme::Light);
+                (Theme::from(dark), true)
+            }
+        };
+        if self.applied_theme == Some((theme, system)) {
+            return;
+        }
+        self.applied_theme = Some((theme, system));
+        style::apply(ctx, theme);
+        if system {
+            // `apply` fixes the mode of the window, and a window with a fixed
+            // mode no longer reports the changes of the system.
+            ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(
+                egui::SystemTheme::SystemDefault,
+            ));
+        }
+        // What was already drawn in this frame has the previous style.
+        ctx.request_repaint();
     }
 
     /// Window always on top (Preferences).

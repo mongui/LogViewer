@@ -56,7 +56,7 @@ pub struct Settings {
     pub hidden_columns: BTreeMap<String, BTreeSet<String>>,
 
     // ---- Preferences ----
-    /// Theme: "system", "light" or "dark".
+    /// Theme: "system", "light", "dark" or "corporate".
     #[serde(default = "default_theme")]
     pub theme: String,
     /// Grid font size (pt).

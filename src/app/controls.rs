@@ -41,7 +41,7 @@ impl LogViewerApp {
         }
         let tab = &self.tabs[i];
         if let Some(e) = &tab.regex_error {
-            ui.colored_label(egui::Color32::RED, tf("regex.invalid", &[e]));
+            ui.colored_label(style::theme(ui).danger, tf("regex.invalid", &[e]));
         } else {
             ui.small(tf("regex.columns", &[&tab.compiled.columns.join(" | ")]));
         }
@@ -89,7 +89,7 @@ impl LogViewerApp {
             self.date_range_ui(ui, i);
         }
         if let Some(e) = &self.tabs[i].query_error {
-            ui.colored_label(egui::Color32::RED, tf("filter.query_invalid", &[e]));
+            ui.colored_label(style::theme(ui).danger, tf("filter.query_invalid", &[e]));
         }
     }
 
@@ -104,17 +104,14 @@ impl LogViewerApp {
                 .map(|p| p.name.clone())
                 .unwrap_or_else(|| t("profile.custom"));
             let mut new_sel = current;
-            egui::ComboBox::from_id_salt("profile_combo")
-                .selected_text(cur_name)
-                .show_ui(ui, |ui| {
-                    for (i, p) in self.profiles.iter().enumerate() {
-                        ui.selectable_value(&mut new_sel, Some(i), &p.name);
-                    }
-                    ui.separator();
-                    ui.selectable_value(&mut new_sel, None, t("profile.custom"));
-                })
-                .response
-                .on_hover_text(t("tip.profile"));
+            style::combo(ui, "profile_combo", cur_name, |ui| {
+                for (i, p) in self.profiles.iter().enumerate() {
+                    rust_ui::combo_option(ui, &mut new_sel, Some(i), &p.name);
+                }
+                ui.separator();
+                rust_ui::combo_option(ui, &mut new_sel, None, t("profile.custom"));
+            })
+            .on_hover_text(t("tip.profile"));
             if new_sel != current {
                 match new_sel {
                     Some(sel) => self.active_apply_profile(sel),
@@ -153,8 +150,8 @@ impl LogViewerApp {
             let entered = ui
                 .add(
                     style::input(&mut self.tabs[i].custom_pattern)
-                        .desired_width(ui.available_width() - 40.0)
-                        .code_editor()
+                        .desired_width(ui.available_width() - 60.0)
+                        .code()
                         .hint_text(t("regex.hint")),
                 )
                 .on_hover_text(t("tip.custom_regex"))
@@ -179,9 +176,12 @@ impl LogViewerApp {
         let levels: Vec<(String, usize)> = self.tabs[i].levels.sorted().to_vec();
         let mut lvl = self.tabs[i].filter.level.clone();
         ui.label(t("filter.level"));
-        egui::ComboBox::from_id_salt("level_combo")
-            .selected_text(lvl.as_deref().map_or_else(|| all.clone(), level_label))
-            .show_ui(ui, |ui| {
+        ui.spacing_mut().combo_width = 130.0;
+        style::combo(
+            ui,
+            "level_combo",
+            lvl.as_deref().map_or_else(|| all.clone(), level_label),
+            |ui| {
                 if ui.selectable_label(lvl.is_none(), &all).clicked() {
                     lvl = None;
                 }
@@ -194,9 +194,9 @@ impl LogViewerApp {
                         lvl = Some(name.clone());
                     }
                 }
-            })
-            .response
-            .on_hover_text(t("tip.level_filter"));
+            },
+        )
+        .on_hover_text(t("tip.level_filter"));
         if lvl != self.tabs[i].filter.level {
             self.tabs[i].filter.level = lvl;
             self.tabs[i].mark_filter_changed();
@@ -236,74 +236,64 @@ impl LogViewerApp {
             pick: None,
         };
         let total = out.counter.1;
-        egui::ComboBox::from_id_salt("search_history")
-            .selected_text(icons::FILTER)
-            .width(0.0)
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-            // Tall enough for the default history (10 searches) without
-            // scrolling; longer histories scroll.
-            .height(480.0)
-            .show_ui(ui, |ui| {
-                let f = &mut self.tabs[i].filter;
-                out.changed |= style::toggle_label(ui, &mut f.use_regex, t("filter.regex"))
-                    .on_hover_text(t("tip.regex"))
-                    .changed();
-                out.changed |= style::toggle_label(ui, &mut f.case_sensitive, t("filter.case"))
-                    .on_hover_text(t("tip.case"))
-                    .changed();
-                out.changed |= style::toggle_label(ui, &mut f.search_only, t("filter.search_only"))
-                    .on_hover_text(t("filter.search_only_tip"))
-                    .changed();
-                ui.separator();
-                // Previous / next: on one line, icon only, each half the
-                // width of the drop-down.
-                let can_step = out.has_query && total > 0;
-                ui.horizontal(|ui| {
-                    let gap = ui.spacing().item_spacing.x;
-                    let size = egui::vec2(
-                        ((ui.available_width() - gap) / 2.0).max(24.0),
-                        ui.spacing().interact_size.y,
-                    );
-                    for (forward, icon, tip) in [
-                        (false, icons::EXPAND_LESS, "search.prev_tip"),
-                        (true, icons::EXPAND_MORE, "search.next_tip"),
-                    ] {
-                        if ui
-                            .add_enabled_ui(can_step, |ui| {
-                                ui.add_sized(size, egui::Button::new(icon))
-                            })
-                            .inner
-                            .on_hover_text(t(tip))
-                            .clicked()
-                        {
-                            out.step = Some(forward);
-                        }
-                    }
-                });
-                // Latest searches, at the end.
-                ui.separator();
-                if self.settings.search_history.is_empty() {
-                    ui.weak(t("filter.history_empty"));
-                }
-                for e in self
-                    .settings
-                    .search_history
-                    .iter()
-                    .take(self.settings.search_history_max.max(1))
-                {
-                    let label = if e.regex {
-                        format!("{}   (regex)", e.query)
-                    } else {
-                        e.query.clone()
-                    };
-                    if ui.selectable_label(false, label).clicked() {
-                        out.pick = Some(e.clone());
-                        ui.close();
+        style::icon_combo(ui, "search_history", icons::FILTER, |ui| {
+            let f = &mut self.tabs[i].filter;
+            out.changed |= style::toggle_label(ui, &mut f.use_regex, t("filter.regex"))
+                .on_hover_text(t("tip.regex"))
+                .changed();
+            out.changed |= style::toggle_label(ui, &mut f.case_sensitive, t("filter.case"))
+                .on_hover_text(t("tip.case"))
+                .changed();
+            out.changed |= style::toggle_label(ui, &mut f.search_only, t("filter.search_only"))
+                .on_hover_text(t("filter.search_only_tip"))
+                .changed();
+            ui.separator();
+            // Previous / next: on one line, icon only, each half the
+            // width of the drop-down.
+            let can_step = out.has_query && total > 0;
+            ui.horizontal(|ui| {
+                let gap = ui.spacing().item_spacing.x;
+                let size = egui::vec2(
+                    ((ui.available_width() - gap) / 2.0).max(24.0),
+                    ui.spacing().interact_size.y,
+                );
+                for (forward, icon, tip) in [
+                    (false, icons::EXPAND_LESS, "search.prev_tip"),
+                    (true, icons::EXPAND_MORE, "search.next_tip"),
+                ] {
+                    if ui
+                        .add_enabled_ui(can_step, |ui| ui.add_sized(size, egui::Button::new(icon)))
+                        .inner
+                        .on_hover_text(t(tip))
+                        .clicked()
+                    {
+                        out.step = Some(forward);
                     }
                 }
-            })
-            .response
-            .on_hover_text(t("filter.history_tip"));
+            });
+            // Latest searches, at the end.
+            ui.separator();
+            if self.settings.search_history.is_empty() {
+                ui.weak(t("filter.history_empty"));
+            }
+            for e in self
+                .settings
+                .search_history
+                .iter()
+                .take(self.settings.search_history_max.max(1))
+            {
+                let label = if e.regex {
+                    format!("{}   (regex)", e.query)
+                } else {
+                    e.query.clone()
+                };
+                if ui.selectable_label(false, label).clicked() {
+                    out.pick = Some(e.clone());
+                    ui.close();
+                }
+            }
+        })
+        .on_hover_text(t("filter.history_tip"));
         out
     }
 
@@ -332,29 +322,22 @@ impl LogViewerApp {
         let invalid = self.tabs[i].alert_invalid();
         let mut icon = egui::RichText::new(icons::ALARM);
         if invalid {
-            icon = icon.color(ui.visuals().error_fg_color);
+            icon = icon.color(style::theme(ui).danger);
         } else if !alert.trim().is_empty() {
-            icon = icon.color(ui.visuals().widgets.hovered.bg_stroke.color);
+            icon = icon.color(style::theme(ui).accent);
         }
         let mut alert_changed = false;
-        egui::ComboBox::from_id_salt("alert_pattern")
-            .selected_text(icon)
-            .width(0.0)
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-            .show_ui(ui, |ui| {
-                ui.set_min_width(420.0);
-                ui.label(t("alert.label"));
-                let mut input = style::input(&mut alert)
-                    .desired_width(400.0)
-                    .hint_text(t("alert.hint"));
-                if invalid {
-                    input = input.text_color(ui.visuals().error_fg_color);
-                }
-                alert_changed = ui.add(input).on_hover_text(t("tip.alert_input")).changed();
-                ui.add(egui::Label::new(egui::RichText::new(t("alert.tip")).small()).wrap());
-            })
-            .response
-            .on_hover_text(t("alert.tip"));
+        style::icon_combo(ui, "alert_pattern", icon, |ui| {
+            ui.set_min_width(420.0);
+            ui.label(t("alert.label"));
+            let input = style::input(&mut alert)
+                .desired_width(400.0)
+                .hint_text(t("alert.hint"))
+                .invalid(invalid);
+            alert_changed = ui.add(input).on_hover_text(t("tip.alert_input")).changed();
+            ui.add(egui::Label::new(egui::RichText::new(t("alert.tip")).small()).wrap());
+        })
+        .on_hover_text(t("alert.tip"));
         if alert_changed {
             self.tabs[i].set_alert(&alert);
         }
@@ -461,10 +444,10 @@ impl LogViewerApp {
                 };
                 let invalid =
                     !text.trim().is_empty() && timestamp::parse_bound(text, end).is_none();
-                let mut input = style::input(text).desired_width(150.0).hint_text(hint);
-                if invalid {
-                    input = input.text_color(ui.visuals().error_fg_color);
-                }
+                let input = style::input(text)
+                    .desired_width(170.0)
+                    .hint_text(hint)
+                    .invalid(invalid);
                 changed |= ui.add(input).on_hover_text(t("dates.format_tip")).changed();
             }
             // Shortcuts: last N minutes up to the last date of the log (or up
@@ -476,29 +459,26 @@ impl LogViewerApp {
             };
             let shortcuts = self.date_shortcuts();
             let mut pick: Option<Option<i64>> = None;
-            egui::ComboBox::from_id_salt("date_quick")
-                .selected_text(t("dates.quick"))
-                .show_ui(ui, |ui| {
-                    for mins in shortcuts {
-                        let label = tf("dates.last_n", &[&timestamp::short_duration(mins)]);
-                        if ui
-                            .add_enabled(last.is_some(), egui::Button::new(label).frame(false))
-                            .on_hover_text(t("tip.date_shortcut"))
-                            .clicked()
-                        {
-                            pick = Some(Some(mins as i64));
-                        }
-                    }
+            style::combo(ui, "date_quick", t("dates.quick"), |ui| {
+                for mins in shortcuts {
+                    let label = tf("dates.last_n", &[&timestamp::short_duration(mins)]);
                     if ui
-                        .button(t("dates.clear"))
-                        .on_hover_text(t("tip.date_clear"))
+                        .add_enabled(last.is_some(), egui::Button::new(label).frame(false))
+                        .on_hover_text(t("tip.date_shortcut"))
                         .clicked()
                     {
-                        pick = Some(None);
+                        pick = Some(Some(mins as i64));
                     }
-                })
-                .response
-                .on_hover_text(t("dates.quick_tip"));
+                }
+                if ui
+                    .button(t("dates.clear"))
+                    .on_hover_text(t("tip.date_clear"))
+                    .clicked()
+                {
+                    pick = Some(None);
+                }
+            })
+            .on_hover_text(t("dates.quick_tip"));
             if let Some(choice) = pick {
                 let f = &mut self.tabs[i].filter;
                 match choice.zip(last) {
