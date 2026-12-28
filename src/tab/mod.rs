@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::{Receiver, Sender};
 
 pub use export::TableFormat;
-pub use minimap::{MAX_LEN, Tone, frac_of, pos_at};
+pub use minimap::{Tone, frac_of, pos_at};
 pub use view::GridView;
 
 use crate::i18n::t;

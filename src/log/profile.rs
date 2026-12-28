@@ -70,6 +70,15 @@ impl CompiledProfile {
             .iter()
             .position(|c| c.eq_ignore_ascii_case("level"))
     }
+
+    /// Column with the text of the message; if none has a known name, the
+    /// last one (where the free text of a line usually is).
+    pub fn message_column(&self) -> Option<usize> {
+        ["msg", "message", "mensaje", "text", "request"]
+            .iter()
+            .find_map(|n| self.columns.iter().position(|c| c.eq_ignore_ascii_case(n)))
+            .or_else(|| self.columns.len().checked_sub(1))
+    }
 }
 
 pub fn compile_profile(p: &LogProfile) -> Result<CompiledProfile, regex::Error> {

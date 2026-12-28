@@ -1,19 +1,25 @@
-//! Minimap of the visible rows to the right of the grid: a stroke per row
-//! (or band of rows) as long as its text and colored by level, the search
-//! matches on the right edge, the bookmarks on the left one, the selected row
-//! and a frame with the rows on screen. A click goes to that row.
+//! Minimap of the visible rows to the right of the grid: a thin line per row
+//! (or band of rows) with the words of its message, colored by level, the
+//! search matches on the right edge, the bookmarks on the left one, the
+//! selected row and a frame with the rows on screen. A click goes to that row.
 
 use std::time::Duration;
 
-use egui::{Color32, Painter, Rect, Sense, Stroke, UiBuilder};
+use egui::{Color32, Mesh, Painter, Rect, Sense, Shape, Stroke, UiBuilder};
 
 use super::{LogViewerApp, bookmark_colors, style};
-use crate::tab::{MAX_LEN, Tab, Tone, frac_of, pos_at};
+use crate::tab::{Tab, Tone, frac_of, pos_at};
 
 /// Gap between the grid and the minimap.
 const GAP: f32 = 4.0;
 /// Width of the search and bookmark marks on the edges.
 const EDGE_MARK: f32 = 4.0;
+/// Height of a line of the minimap, gap included: with few rows they aren't
+/// stretched to fill it, and with many they still can be told apart.
+const MIN_LINE: f32 = 2.0;
+const MAX_LINE: f32 = 4.0;
+/// Thickness of the text of a line, at most.
+const MAX_INK: f32 = 2.0;
 /// When the frame with the rows on screen is drawn (`Settings::minimap_frame`).
 const FRAME_ALWAYS: u8 = 0;
 const FRAME_HOVER: u8 = 1;
@@ -73,43 +79,50 @@ impl LogViewerApp {
         let (c_bg, c_other) = (visuals.extreme_bg_color, visuals.weak_text_color());
         let resp = ui.interact(rect, ui.id().with("minimap"), Sense::click());
         let tab = &mut self.tabs[self.active];
-        if tab.update_minimap_marks(Duration::from_millis(15)) {
+        if tab.update_minimap_tones(Duration::from_millis(15)) {
             ctx.request_repaint();
         }
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 2.0, c_bg);
-        let map = MapGeometry {
-            rect,
-            n: tab.visible_len(),
-        };
-        if map.n == 0 {
+        let n = tab.visible_len();
+        if n == 0 {
             return;
         }
+        let bands = tab.minimap_bands((rect.height() / MIN_LINE).max(1.0) as usize);
+        let line_h = (rect.height() / bands.len().max(1) as f32).min(MAX_LINE);
+        // The rows take only the height they need.
+        let map = MapGeometry {
+            rect: rect.with_max_y(rect.top() + line_h * bands.len() as f32),
+            n,
+        };
         let inner = rect.shrink2(egui::vec2(EDGE_MARK + 1.0, 0.0));
-        let bands = tab.minimap_bands(rect.height().max(1.0) as usize);
-        let band_h = rect.height() / bands.len().max(1) as f32;
-        // With few rows each one is tall: a 1 px gap separates them.
-        let gap = if band_h > 3.0 { 1.0 } else { 0.0 };
-        for (k, mark) in bands.iter().enumerate() {
-            if mark.length() == 0 && mark.tone() == Tone::Other {
-                continue;
-            }
-            let color = match mark.tone() {
+        let ink = (line_h - 1.0).clamp(1.0, MAX_INK);
+        // A single mesh: there may be thousands of words.
+        let mut mesh = Mesh::default();
+        for (k, band) in bands.iter().enumerate() {
+            let color = match band.tone {
                 Tone::Error => c_err,
                 Tone::Warn => c_warn,
                 Tone::Other => c_other,
             };
-            let y0 = rect.top() + k as f32 * band_h;
-            let w = (inner.width() * f32::from(mark.length()) / f32::from(MAX_LEN)).max(2.0);
-            painter.rect_filled(
-                Rect::from_min_max(
-                    egui::pos2(inner.left(), y0),
-                    egui::pos2(inner.left() + w, (y0 + band_h - gap).max(y0 + 1.0)),
-                ),
-                0.0,
-                color,
-            );
+            let y0 = (rect.top() + k as f32 * line_h).round();
+            let mut word = |from: u8, to: u8| {
+                let x0 = inner.left() + f32::from(from);
+                let x1 = (inner.left() + f32::from(to)).min(inner.right());
+                if x0 < x1 {
+                    let word = Rect::from_x_y_ranges(x0..=x1, y0..=y0 + ink);
+                    mesh.add_colored_rect(word, color);
+                }
+            };
+            for &(from, to) in &band.words {
+                word(from, to);
+            }
+            // An ERROR or WARN without message is also seen.
+            if band.words.is_empty() && band.tone != Tone::Other {
+                word(0, 3);
+            }
         }
+        painter.add(Shape::mesh(mesh));
         search_marks(&painter, &map, tab, c_search);
         if let Some(colors) = bm_colors {
             bookmark_marks(&painter, &map, tab, &colors);
@@ -139,7 +152,7 @@ impl LogViewerApp {
         if resp.clicked()
             && let Some(p) = resp.interact_pointer_pos()
         {
-            tab.select_pos(pos_at((p.y - rect.top()) / rect.height(), map.n));
+            tab.select_pos(pos_at((p.y - map.rect.top()) / map.rect.height(), map.n));
         }
     }
 }

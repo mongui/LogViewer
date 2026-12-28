@@ -18,8 +18,8 @@ large logs without blocking the UI. Runs on Windows and Linux.
   column and date range. Large files are filtered on a background thread.
 - **Navigation**: go to line, next/previous match (F3), next/previous problem
   level (F4), colored bookmarks (F2), time histogram.
-- **Minimap**: an overview of the whole log next to the grid, colored by
-  level, with the selected line, bookmarks, search matches and a frame with
+- **Minimap**: an overview of the messages of the whole log next to the grid,
+  colored by level, with the selected line, bookmarks, search matches and a frame with
   the rows on screen; click to jump to a line. Width, frame and colors are
   configurable.
 - **Tabs and frequent logs**: session restore, a tree of favorite logs with

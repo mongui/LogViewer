@@ -899,7 +899,7 @@ fn minimap_log(name: &str) -> (PathBuf, Tab) {
     let mut tab = generic_tab();
     tab.open_file(p.clone(), &notifier());
     settle(&mut tab);
-    assert!(!tab.update_minimap_marks(Duration::MAX));
+    assert!(!tab.update_minimap_tones(Duration::MAX));
     (p, tab)
 }
 
@@ -909,39 +909,70 @@ fn minimap_bands_group_rows_and_keep_their_strongest_level() {
     // Room for every row: one band each.
     let bands = tab.minimap_bands(100).to_vec();
     assert_eq!(bands.len(), 10);
-    assert_eq!(bands[3].tone(), Tone::Error);
-    assert_eq!(bands[7].tone(), Tone::Warn);
-    assert_eq!(bands[0].tone(), Tone::Other);
-    assert_eq!(bands[5].length(), MAX_LEN);
-    assert!(bands[0].length() < bands[5].length());
-    // Two rows per band: the ERROR and the long line aren't lost.
+    assert_eq!(bands[3].tone, Tone::Error);
+    assert_eq!(bands[7].tone, Tone::Warn);
+    assert_eq!(bands[0].tone, Tone::Other);
+    // Only the message, up to the width of the widest minimap.
+    assert_eq!(bands[0].words, [(0, 1)]);
+    assert_eq!(bands[5].words, [(0, 200)]);
+    // Two rows per band: the ERROR isn't lost and, with the same level, the
+    // first row is shown instead of a mix of both.
     let bands = tab.minimap_bands(5).to_vec();
     assert_eq!(bands.len(), 5);
-    assert_eq!(bands[1].tone(), Tone::Error);
-    assert_eq!(bands[2].length(), MAX_LEN);
-    assert_eq!(bands[3].tone(), Tone::Warn);
-    assert_eq!(bands[4].tone(), Tone::Other);
+    assert_eq!(bands[1].tone, Tone::Error);
+    assert_eq!(bands[2].words, [(0, 1)]);
+    assert_eq!(bands[3].tone, Tone::Warn);
+    assert_eq!(bands[4].tone, Tone::Other);
     // With a filter only the rows it leaves count.
     tab.filter.level = Some("WARN".to_string());
     apply_filter_now(&mut tab);
     settle(&mut tab);
     let bands = tab.minimap_bands(100).to_vec();
     assert_eq!(bands.len(), 1);
-    assert_eq!(bands[0].tone(), Tone::Warn);
+    assert_eq!(bands[0].tone, Tone::Warn);
     std::fs::remove_file(&p).ok();
 }
 
 #[test]
-fn minimap_marks_follow_appended_lines() {
+fn minimap_follows_appended_lines() {
     let (p, mut tab) = minimap_log("minimap_tail.log");
     append(&p, b"2026-01-01 00:00:01 ERROR new\n");
     tab.poll_file_changes();
     settle(&mut tab);
-    assert!(!tab.update_minimap_marks(Duration::MAX));
+    assert!(!tab.update_minimap_tones(Duration::MAX));
     let bands = tab.minimap_bands(100).to_vec();
     assert_eq!(bands.len(), 11);
-    assert_eq!(bands[10].tone(), Tone::Error);
+    assert_eq!(bands[10].tone, Tone::Error);
     std::fs::remove_file(&p).ok();
+}
+
+#[test]
+fn minimap_lines_are_the_words_of_the_message() {
+    let p = tmp("minimap_words.log");
+    std::fs::write(
+        &p,
+        "2026-01-01 00:00:00 INFO  señal de  prueba\nno date here\n",
+    )
+    .unwrap();
+    let mut tab = generic_tab();
+    tab.open_file(p.clone(), &notifier());
+    settle(&mut tab);
+    tab.update_minimap_tones(Duration::MAX);
+    let bands = tab.minimap_bands(100).to_vec();
+    // Characters, not bytes, without the date and the level.
+    assert_eq!(bands[0].words, [(0, 5), (6, 8), (10, 16)]);
+    // A continuation or a row that doesn't match the profile: no panic.
+    assert!(bands.len() <= 2);
+    assert!(tab.minimap_bands(0).is_empty());
+    std::fs::remove_file(&p).ok();
+}
+
+#[test]
+fn message_column_has_a_fallback() {
+    let column = |pattern: &str| crate::test_util::compiled(pattern).message_column();
+    assert_eq!(column(r"(?P<Message>\w+) (?P<thread>\w+)"), Some(0));
+    assert_eq!(column(r"(?P<request>\w+) (?P<agent>\w+)"), Some(0));
+    assert_eq!(column(r"(?P<a>\w+) (?P<b>\w+)"), Some(1));
 }
 
 #[test]
