@@ -18,10 +18,12 @@ large logs without blocking the UI. Runs on Windows and Linux.
   column and date range. Large files are filtered on a background thread.
 - **Navigation**: go to line, next/previous match (F3), next/previous problem
   level (F4), colored bookmarks (F2), time histogram.
+- **Columns**: show or hide them from the Columns menu or the grid header; the
+  visible ones are refitted to their content.
 - **Minimap**: an overview of the messages of the whole log next to the grid,
-  colored by level, with the selected line, bookmarks, search matches and a frame with
-  the rows on screen; click to jump to a line. Width, frame and colors are
-  configurable.
+  word by word and colored by level, with the selected line, bookmarks, search
+  matches and a frame with the rows on screen. Click to jump to a line, drag
+  its edge to change its width, or hide it with its button.
 - **Tabs and frequent logs**: session restore, a tree of favorite logs with
   folders and drag & drop.
 - **Compressed and rotated logs**: `.gz` files are decompressed on the fly, and
@@ -33,6 +35,7 @@ large logs without blocking the UI. Runs on Windows and Linux.
   Kate, VS Code… (configurable arguments with `{line}` and `{file}`).
 - **Single instance** (optional): logs opened from the file manager go to the
   window already open.
+- **Themes**: light, dark, corporate or the one of the system.
 - UI in English, Spanish, French, Portuguese and Basque.
 
 ## Building
@@ -61,7 +64,8 @@ wsl -d Ubuntu -- sh packaging/linux/build.sh
 The binary ends up in `target/linux-release/logviewer`; the build cache lives
 in `~/logviewer-target` inside WSL.
 
-Run the tests with `cargo test`.
+Run the tests with `cargo test`. Debug builds also include `rust-testing`, which
+listens on a local port to drive the UI; release builds leave it out.
 
 ## Installing
 
@@ -102,6 +106,7 @@ writable.
 | `src/config/` | Settings, favorites, window state, config paths |
 | `src/platform/` | Single instance, file association, drag & drop, alerts |
 | `lang/` | UI texts per language |
+| `vendor/` | Copies of the libraries `rust-ui` (themes, icons, widgets) and `rust-testing` (UI tests, debug builds only) |
 
 ## License
 

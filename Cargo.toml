@@ -1,6 +1,6 @@
 [package]
 name = "logviewer"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2024"
 description = "Desktop log viewer with regex columns, live tail and filters"
 authors = ["Gontzal Goikoetxea"]
