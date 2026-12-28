@@ -72,7 +72,7 @@ pub use rust_ui::icons::{
 mod tests {
     use super::*;
 
-    /// Every icon is centered (within a point) in its row, and with the
+    /// Every icon is centered (within a margin) in its row, and with the
     /// capital letters of the text next to it.
     #[test]
     fn icons_are_aligned() {
@@ -106,6 +106,9 @@ mod tests {
             STAR,
             WARNING,
         ];
+        // The shifts are chosen for the font of Windows; on Linux it depends
+        // on the ones installed.
+        let margin = if cfg!(windows) { 1.0 } else { 2.0 };
         // Center of what is drawn of the glyph `i` of a one-line text.
         let center = |galley: &egui::Galley, i: usize| {
             let row = &galley.rows[0];
@@ -128,11 +131,11 @@ mod tests {
                         let code = icon.escape_unicode();
                         let single = lay(alone(ui, icon));
                         let off = center(&single, 0) - single.size().y / 2.0;
-                        assert!(off.abs() <= 1.0, "{code} x{scale}: {off}");
+                        assert!(off.abs() <= margin, "{code} x{scale}: {off}");
                         let text = lay(with(icon, "H").into());
                         let last = text.rows[0].glyphs.len() - 1;
                         let off = center(&text, 0) - center(&text, last);
-                        assert!(off.abs() <= 1.0, "{code} x{scale}, with text: {off}");
+                        assert!(off.abs() <= margin, "{code} x{scale}, with text: {off}");
                     }
                 });
                 out.textures_delta.clear();
