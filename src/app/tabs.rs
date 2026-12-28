@@ -169,7 +169,7 @@ impl LogViewerApp {
         }
     }
 
-    /// Tab strip, with the Histogram and Filters buttons on the right.
+    /// Tab strip, with the Histogram, Filters and Minimap buttons on the right.
     /// The line below separates them from the content, except under the
     /// active tab.
     pub(super) fn tabs_strip_ui(&mut self, ui: &mut egui::Ui) {
@@ -178,8 +178,8 @@ impl LogViewerApp {
         let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
         let strip =
             ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Max), |ui| {
-                // Room on the right for the Histogram and Filters buttons.
-                let toggle_w = 230.0;
+                // Room on the right for the Histogram, Filters and Minimap buttons.
+                let toggle_w = 210.0;
                 let mut clicked_tab: Option<usize> = None;
                 let mut close_idx: Option<usize> = None;
                 let mut open_empty = false;
@@ -271,16 +271,31 @@ impl LogViewerApp {
         }
     }
 
-    /// Buttons on the right of the strip: show/hide the filters block and the
-    /// histogram of the active tab.
+    /// Buttons on the right of the strip: show/hide the minimap, the filters
+    /// block and the histogram of the active tab (from right to left). Each one
+    /// has its icon and an arrow; the tooltip tells what it is.
     fn strip_toggles_ui(&mut self, ui: &mut egui::Ui) {
+        // The minimap is on the right: its arrow points to that side.
+        let icon = if self.settings.show_minimap {
+            icons::CHEVRON_RIGHT
+        } else {
+            icons::CHEVRON_LEFT
+        };
+        if ui
+            .button(icons::with(icons::MINIMAP, icon))
+            .on_hover_text(t("tabs.minimap_tip"))
+            .clicked()
+        {
+            self.settings.show_minimap = !self.settings.show_minimap;
+            settings::save_settings(&self.settings);
+        }
         let icon = if self.settings.show_controls {
             icons::EXPAND_LESS
         } else {
             icons::EXPAND_MORE
         };
         if ui
-            .button(icons::with(icon, &t("tabs.filter")))
+            .button(icons::with(icons::FILTER, icon))
             .on_hover_text(t("tabs.controls_tip"))
             .clicked()
         {
@@ -294,7 +309,7 @@ impl LogViewerApp {
             icons::EXPAND_MORE
         };
         if ui
-            .button(icons::with(icon, &t("tabs.histogram")))
+            .button(icons::with(icons::HISTOGRAM, icon))
             .on_hover_text(t("tabs.histogram_tip"))
             .clicked()
         {

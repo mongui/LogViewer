@@ -9,6 +9,9 @@ pub use rust_ui::with_icon as with;
 
 /// Column detector.
 pub use rust_ui::icons::AUTO_AWESOME as DETECT;
+pub use rust_ui::icons::BAR_CHART as HISTOGRAM;
+/// A window with a side panel.
+pub use rust_ui::icons::VIEW_SIDEBAR as MINIMAP;
 pub use rust_ui::icons::{
     ADD, ALARM, ARROW_DOWNWARD as ARROW_DOWN, ARROW_UPWARD as ARROW_UP, CHEVRON_LEFT,
     CHEVRON_RIGHT, CLEANING_SERVICES as BROOM, CLOSE, CREATE_NEW_FOLDER as NEW_FOLDER, DELETE,
@@ -40,6 +43,8 @@ mod tests {
             DOT,
             BROOM,
             ALARM,
+            HISTOGRAM,
+            MINIMAP,
         ] {
             let c = icon.chars().next().unwrap();
             assert!(
