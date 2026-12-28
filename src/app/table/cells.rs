@@ -70,14 +70,31 @@ pub fn grid_cell(
         } else {
             visuals.text_color()
         };
-        let first_h = galley.rows.first().map_or(galley.size().y, |r| r.height());
-        let pos = egui::pos2(
-            rect.left() + pad,
-            rect.top() + ((row_h - first_h) / 2.0).max(0.0),
-        );
+        let top = text_top(ui, &galley, row_h);
+        let pos = egui::pos2(rect.left() + pad, rect.top() + top);
         ui.painter().galley(pos, galley, color);
     }
     resp
+}
+
+/// Baseline of the first line of a text, from its top.
+fn baseline(galley: &egui::Galley) -> Option<f32> {
+    let row = galley.rows.first()?;
+    Some(row.pos.y + row.glyphs.first()?.pos.y)
+}
+
+/// Where the text of a cell starts, from the top of its row. All the cells of
+/// a row share the baseline of the grid font (centered in `row_h`), also the
+/// line number, whose font has other proportions.
+fn text_top(ui: &egui::Ui, galley: &egui::Galley, row_h: f32) -> f32 {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let color = egui::Color32::PLACEHOLDER;
+    let grid = ui.painter().layout_no_wrap("0".to_owned(), font, color);
+    let top = ((row_h - grid.size().y) / 2.0).max(0.0);
+    match (baseline(&grid), baseline(galley)) {
+        (Some(grid), Some(own)) => top + grid - own,
+        _ => top, // empty cell
+    }
 }
 
 /// How cells are drawn: maximum lines of a multiline cell (with a profile
@@ -364,6 +381,31 @@ impl CellMenu<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cells_of_a_row_share_the_baseline() {
+        let ctx = egui::Context::default();
+        icons::install(&ctx);
+        for size in [10.0, 13.0, 16.0, 22.0] {
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                let font = |family| egui::FontId::new(size, family);
+                ui.style_mut().text_styles.insert(
+                    egui::TextStyle::Button,
+                    font(egui::FontFamily::Proportional),
+                );
+                let y = |text: &str, family| {
+                    let text = text.to_owned();
+                    let color = egui::Color32::BLACK;
+                    let galley = ui.painter().layout_no_wrap(text, font(family), color);
+                    text_top(ui, &galley, size + 7.5) + baseline(&galley).unwrap()
+                };
+                let text = y("Text\nsecond line", egui::FontFamily::Proportional);
+                let number = y("5312", egui::FontFamily::Monospace);
+                assert!((text - number).abs() < 0.01, "{size}: {text} {number}");
+            });
+            out.textures_delta.clear();
+        }
+    }
 
     #[test]
     fn long_lines_break_after_the_last_space_or_at_the_limit() {
