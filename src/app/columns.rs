@@ -25,7 +25,8 @@ impl LogViewerApp {
     }
 
     /// Hides or shows a grid column in the active tab and saves it per file
-    /// in `settings.json`.
+    /// in `settings.json`. The visible ones are fitted to their content: with
+    /// another number of columns egui forgets the widths they had.
     pub(super) fn set_column_hidden(&mut self, name: &str, hidden: bool) {
         let tab = &mut self.tabs[self.active];
         if hidden {
@@ -33,6 +34,7 @@ impl LogViewerApp {
         } else {
             tab.hidden_columns.remove(name);
         }
+        tab.view.pending_autofit = true;
         if let Some(path) = &tab.current_file {
             let key = file_key(path);
             if tab.hidden_columns.is_empty() {

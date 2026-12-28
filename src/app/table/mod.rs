@@ -449,12 +449,16 @@ impl LogViewerApp {
                             let (_, resp) = header.col(|ui| {
                                 ui.strong(&name);
                             });
-                            // Right click on the header: hide/show columns.
-                            resp.interact(egui::Sense::click()).context_menu(|ui| {
-                                if let Some(ch) = self.columns_menu_ui(ui) {
-                                    column_change = Some(ch);
-                                }
-                            });
+                            // Right click on the header: hide/show columns. It
+                            // stays open to change several in a row.
+                            let resp = resp.interact(egui::Sense::click());
+                            egui::Popup::context_menu(&resp)
+                                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                                .show(|ui| {
+                                    if let Some(ch) = self.columns_menu_ui(ui) {
+                                        column_change = Some(ch);
+                                    }
+                                });
                         }
                     })
                     .body(|body| {

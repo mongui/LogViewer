@@ -121,14 +121,14 @@ impl LogViewerApp {
             }
             // Hide/show grid columns (also with a right click on the header).
             let mut column_change = None;
-            ui.menu_button(
-                icons::with(icons::COLUMNS, &t("filter.columns_menu")),
-                |ui| {
-                    column_change = self.columns_menu_ui(ui);
-                },
-            )
-            .response
-            .on_hover_text(t("tip.columns_menu"));
+            // It stays open to change several in a row.
+            let stay_open = egui::containers::menu::MenuConfig::new()
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+            let label = icons::with(icons::COLUMNS, &t("filter.columns_menu"));
+            let (button, _) = egui::containers::menu::MenuButton::new(label)
+                .config(stay_open)
+                .ui(ui, |ui| column_change = self.columns_menu_ui(ui));
+            button.on_hover_text(t("tip.columns_menu"));
             if let Some((name, hide)) = column_change {
                 self.set_column_hidden(&name, hide);
             }

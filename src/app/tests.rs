@@ -1422,3 +1422,95 @@ fn columns_are_autofitted_on_open() {
     assert!(app.tabs[0].view.autosize.is_none(), "and it finished");
     std::fs::remove_file(&p).ok();
 }
+
+/// Rectangles of the texts drawn in a frame that are exactly `text`.
+fn text_rects(shapes: &[egui::epaint::ClippedShape], text: &str) -> Vec<egui::Rect> {
+    fn visit(shape: &egui::Shape, text: &str, out: &mut Vec<egui::Rect>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| visit(s, text, out)),
+            egui::Shape::Text(t) if t.galley.text() == text => out.push(t.visual_bounding_rect()),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for s in shapes {
+        visit(&s.shape, text, &mut out);
+    }
+    out
+}
+
+/// The Columns menu stays open when clicking on its switches, and the columns
+/// left are fitted to their content.
+#[test]
+fn columns_menu_stays_open_and_refits_the_columns() {
+    let mut app = test_harness();
+    app.settings.autofit_on_open = false;
+    let p = tmp("columns_menu.log");
+    write_lines(&p, 20, "x");
+    app.open_path(p.clone(), None);
+    let ctx = styled_ctx();
+    // A frame with the controls and the grid; returns what was drawn.
+    let frame = |app: &mut LogViewerApp, events: Vec<egui::Event>| {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1200.0, 700.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            let ctx = ui.ctx().clone();
+            app.controls_ui(ui, &ctx);
+            app.table_ui(ui, &ctx);
+        });
+        out.textures_delta.clear();
+        out.shapes
+    };
+    let click = |app: &mut LogViewerApp, pos: egui::Pos2| {
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        frame(app, vec![egui::Event::PointerMoved(pos)]);
+        frame(app, vec![button(true)]);
+        frame(app, vec![button(false)]);
+        for _ in 0..4 {
+            frame(app, vec![]);
+        }
+        frame(app, vec![])
+    };
+    // Width of the level column: from its title to the one of the message
+    // (the titles are drawn before the menu, on top of the grid).
+    let level_width = |shapes: &[egui::epaint::ClippedShape]| {
+        let x = |name| text_rects(shapes, name)[0].left();
+        x("msg") - x("level")
+    };
+    for _ in 0..3 {
+        frame(&mut app, vec![]);
+    }
+    let shapes = frame(&mut app, vec![]);
+    let before = level_width(&shapes);
+    assert!(before > 100.0, "default width: {before}");
+    let menu = icons::with(icons::COLUMNS, &t("filter.columns_menu"));
+    let shapes = click(&mut app, text_rects(&shapes, &menu)[0].center());
+    assert!(egui::Popup::is_any_open(&ctx), "the menu opens");
+    // The switch of the menu: the last text with that name.
+    let entry = *text_rects(&shapes, "timestamp").last().unwrap();
+    let shapes = click(&mut app, entry.center());
+    assert!(app.tabs[0].hidden_columns.contains("timestamp"));
+    assert!(egui::Popup::is_any_open(&ctx), "still open after a change");
+    let after = level_width(&shapes);
+    assert!(after < before - 20.0, "fitted: {before} -> {after}");
+    // A second change without opening it again.
+    let shapes = click(&mut app, entry.center());
+    assert!(app.tabs[0].hidden_columns.is_empty(), "shown again");
+    assert!(egui::Popup::is_any_open(&ctx));
+    assert!(level_width(&shapes) < before - 20.0);
+    // A click outside closes it.
+    click(&mut app, egui::pos2(1100.0, 650.0));
+    assert!(!egui::Popup::is_any_open(&ctx));
+    std::fs::remove_file(&p).ok();
+}
