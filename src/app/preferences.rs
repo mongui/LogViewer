@@ -444,7 +444,7 @@ fn minimap_page(ui: &mut egui::Ui, s: &mut Settings) {
             ui.label(t("prefs.minimap_width"));
             ui.add(
                 egui::DragValue::new(&mut s.minimap_width)
-                    .range(30.0..=200.0)
+                    .range(settings::MINIMAP_WIDTHS)
                     .suffix(" px"),
             )
             .on_hover_text(t("tip.minimap_width"));

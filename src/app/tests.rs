@@ -1271,6 +1271,61 @@ fn prefs_modal_keeps_its_height() {
     }
 }
 
+/// Dragging the edge of the minimap changes its width, within its limits.
+#[test]
+fn minimap_width_is_changed_by_dragging_its_edge() {
+    let mut app = test_harness();
+    let p = tmp("minimap_edge.log");
+    write_lines(&p, 50, "a");
+    app.open_path(p.clone(), None);
+    let ctx = styled_ctx();
+    let frame = |app: &mut LogViewerApp, events: Vec<egui::Event>| {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(600.0, 500.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            let ctx = ui.ctx().clone();
+            app.grid_area_ui(ui, &ctx);
+        });
+        out.textures_delta.clear();
+    };
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    // Drags the edge from where it is to `x`; returns the resulting width.
+    let drag = |app: &mut LogViewerApp, x: f32| {
+        let start = egui::pos2(600.0 - app.settings.minimap_width - 2.0, 250.0);
+        let end = egui::pos2(x, 250.0);
+        frame(app, vec![egui::Event::PointerMoved(start)]);
+        frame(app, vec![button(start, true)]);
+        for k in 1..=5 {
+            let pos = start + (end - start) * (k as f32 / 5.0);
+            frame(app, vec![egui::Event::PointerMoved(pos)]);
+        }
+        frame(app, vec![button(end, false)]);
+        frame(app, vec![]);
+        app.settings.minimap_width
+    };
+    frame(&mut app, vec![]);
+    frame(&mut app, vec![]);
+    assert_eq!(app.settings.minimap_width, 80.0);
+    assert_eq!(drag(&mut app, 478.0), 120.0);
+    // A quarter of the width at most: beyond it, it would be hidden.
+    assert_eq!(drag(&mut app, 100.0), 150.0);
+    assert_eq!(drag(&mut app, 599.0), 30.0);
+    // And back from the minimum.
+    assert_eq!(drag(&mut app, 518.0), 80.0);
+    std::fs::remove_file(&p).ok();
+}
+
 /// The names of the tabs (and their ✕) are at the same height.
 #[test]
 fn tab_titles_are_aligned() {

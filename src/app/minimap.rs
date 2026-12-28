@@ -8,10 +8,13 @@ use std::time::Duration;
 use egui::{Color32, Mesh, Painter, Rect, Sense, Shape, Stroke, UiBuilder};
 
 use super::{LogViewerApp, bookmark_colors, style};
+use crate::config::settings::{self, MINIMAP_WIDTHS};
 use crate::tab::{Tab, Tone, frac_of, pos_at};
 
-/// Gap between the grid and the minimap.
+/// Gap between the grid and the minimap: dragging it changes the width.
 const GAP: f32 = 4.0;
+/// The minimap takes at most this part of the width (grid + minimap).
+const MAX_PART: f32 = 0.25;
 /// Width of the search and bookmark marks on the edges.
 const EDGE_MARK: f32 = 4.0;
 /// Height of a line of the minimap, gap included: with few rows they aren't
@@ -48,9 +51,10 @@ impl LogViewerApp {
     /// The grid and, if enabled in Preferences, the minimap to its right.
     pub(super) fn grid_area_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let area = ui.available_rect_before_wrap();
-        let width = self.settings.minimap_width.clamp(30.0, 200.0);
-        // Below this width (grid + minimap) the minimap isn't shown.
-        if !self.settings.show_minimap || area.width() < 4.0 * width {
+        let (min, max) = (*MINIMAP_WIDTHS.start(), *MINIMAP_WIDTHS.end());
+        let width = self.settings.minimap_width.clamp(min, max);
+        // Without room for it, the minimap isn't shown.
+        if !self.settings.show_minimap || area.width() * MAX_PART < width {
             self.table_ui(ui, ctx);
             return;
         }
@@ -62,6 +66,33 @@ impl LogViewerApp {
         });
         // After the grid: the rows it has on screen are those of this frame.
         self.minimap_ui(ui, ctx, map_rect);
+        self.minimap_edge_ui(ui, area, split);
+    }
+
+    /// Left edge of the minimap (at `split`), dragged to change its width.
+    fn minimap_edge_ui(&mut self, ui: &egui::Ui, area: Rect, split: f32) {
+        // A little over the minimap too: the gap alone is hard to hit.
+        let edge = Rect::from_x_y_ranges(split - GAP..=split + 2.0, area.y_range());
+        let resp = ui
+            .interact(edge, ui.id().with("minimap_edge"), Sense::drag())
+            .on_hover_and_drag_cursor(egui::CursorIcon::ResizeHorizontal);
+        if resp.dragged()
+            && let Some(p) = resp.interact_pointer_pos()
+        {
+            // Never so wide that it would be hidden.
+            let (min, max) = (*MINIMAP_WIDTHS.start(), *MINIMAP_WIDTHS.end());
+            let max = max.min(area.width() * MAX_PART).max(min);
+            let width = area.right() - p.x - GAP / 2.0;
+            self.settings.minimap_width = width.round().clamp(min, max.floor());
+        }
+        if resp.drag_stopped() {
+            settings::save_settings(&self.settings);
+        }
+        if resp.hovered() || resp.dragged() {
+            let stroke = ui.style().interact(&resp).fg_stroke;
+            ui.painter()
+                .vline(split - GAP / 2.0, area.y_range(), stroke);
+        }
     }
 
     fn minimap_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, rect: Rect) {

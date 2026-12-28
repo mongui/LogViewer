@@ -400,6 +400,9 @@ fn default_editor_args() -> String {
     "-n{line} {file}".to_string()
 }
 
+/// Widths allowed for the minimap (px).
+pub const MINIMAP_WIDTHS: std::ops::RangeInclusive<f32> = 30.0..=200.0;
+
 fn default_minimap_width() -> f32 {
     80.0
 }
