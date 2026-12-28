@@ -1,0 +1,33 @@
+[package]
+name = "rust-testing"
+version = "0.2.0"
+edition = "2024"
+description = "Remote control over TCP and full logging of applications in debug builds. Does nothing in release builds."
+build = "build.rs"
+
+[features]
+default = ["eframe-0-36", "glow"]
+# UI integration (click, type, read widgets, screenshots...): enable exactly one,
+# matching the eframe version the application uses.
+eframe-0-36 = ["dep:eframe_0_36", "dep:image"]
+# Enable when the application's eframe has its `glow` feature on (eframe's
+# default up to 0.33): it changes the signature of `eframe::App::on_exit`.
+glow = ["eframe_0_36?/glow"]
+
+[dependencies]
+log = { version = "0.4", features = ["std"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+eframe_0_36 = { package = "eframe", version = "0.36", default-features = false, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Pipes",
+    "Win32_System_SystemInformation",
+    "Win32_System_IO",
+    "Win32_UI_WindowsAndMessaging",
+] }

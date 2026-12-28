@@ -7,3 +7,4 @@ renew the copy.
 | Folder | Version | What it is for |
 |---|---|---|
 | `rust-ui` | 0.1.1 | Themes, icons and widgets |
+| `rust-testing` | 0.2.0 | Remote control and logs for UI tests, in debug builds only (without its client) |

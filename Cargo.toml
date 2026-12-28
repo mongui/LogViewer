@@ -36,6 +36,8 @@ raw-window-handle = "0.6"
 regex = "1.13.1"
 # GTK3 backend: works without xdg-desktop-portal (WSL, minimal desktops).
 rfd = { version = "0.17.2", default-features = false, features = ["gtk3"] }
+# Remote control and logging for UI tests; compiled out of release builds.
+rust-testing = { path = "vendor/rust-testing", default-features = false, features = ["eframe-0-36", "glow"] }
 # Theme, icons and widgets. The feature must match the egui version above.
 rust-ui = { path = "vendor/rust-ui", default-features = false, features = ["egui-0_36"] }
 serde = { version = "1.0.229", features = ["derive"] }

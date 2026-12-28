@@ -1993,6 +1993,7 @@ dependencies = [
  "raw-window-handle",
  "regex",
  "rfd",
+ "rust-testing",
  "rust-ui",
  "serde",
  "serde_json",
@@ -3064,6 +3065,17 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "rust-testing"
+version = "0.2.0"
+dependencies = [
+ "eframe",
+ "image",
+ "log",
+ "serde_json",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

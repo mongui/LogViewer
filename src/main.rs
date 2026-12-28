@@ -37,6 +37,9 @@ fn main() -> eframe::Result<()> {
             return Ok(());
         }
     }
+    // UI tests (debug builds only): logs from here on. Not before, so an
+    // instance that only forwards its files doesn't open the port.
+    rust_testing::init();
     // Restores the last size/state of the window.
     let win = window_state::load_window_state();
     let icon = eframe::icon_data::from_png_bytes(ICON_PNG).expect("valid PNG icon");
@@ -63,7 +66,10 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "LogViewer",
         options,
-        Box::new(|cc| Ok(Box::new(LogViewerApp::new(cc, files)))),
+        Box::new(|cc| {
+            let app = LogViewerApp::new(cc, files);
+            Ok(rust_testing::egui::wrap(cc, app))
+        }),
     )
 }
 
