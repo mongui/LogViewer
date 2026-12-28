@@ -74,11 +74,20 @@ fn tab_button_ui(ui: &mut egui::Ui, tab: &Tab, selected: bool, unseen: bool) -> 
             ui.spacing_mut().button_padding.x = 2.0;
             let close = ui
                 .add(
-                    egui::Button::new(egui::RichText::new(icons::CLOSE).size(13.0))
+                    egui::Button::new("")
                         .frame_when_inactive(false)
                         .min_size(egui::vec2(18.0, 18.0)),
                 )
                 .on_hover_text(t("tabs.close_tip"));
+            // The ✕, at the height of the letters of the name.
+            let y = name.rect.center().y + style::letters_offset(ui);
+            style::paint_icon(
+                ui,
+                icons::CLOSE,
+                13.0,
+                ui.style().interact(&close).text_color(),
+                egui::pos2(close.rect.center().x, y),
+            );
             (name, close)
         })
         .inner
@@ -281,8 +290,7 @@ impl LogViewerApp {
         } else {
             icons::CHEVRON_LEFT
         };
-        if ui
-            .button(icons::with(icons::MINIMAP, icon))
+        if style::icon_arrow_button(ui, icons::MINIMAP, icon)
             .on_hover_text(t("tabs.minimap_tip"))
             .clicked()
         {
@@ -294,8 +302,7 @@ impl LogViewerApp {
         } else {
             icons::EXPAND_MORE
         };
-        if ui
-            .button(icons::with(icons::FILTER, icon))
+        if style::icon_arrow_button(ui, icons::FILTER, icon)
             .on_hover_text(t("tabs.controls_tip"))
             .clicked()
         {
@@ -308,8 +315,7 @@ impl LogViewerApp {
         } else {
             icons::EXPAND_MORE
         };
-        if ui
-            .button(icons::with(icons::HISTOGRAM, icon))
+        if style::icon_arrow_button(ui, icons::HISTOGRAM, icon)
             .on_hover_text(t("tabs.histogram_tip"))
             .clicked()
         {

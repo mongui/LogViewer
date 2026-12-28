@@ -52,7 +52,7 @@ impl LogViewerApp {
             self.alert_ui(ui, i);
             // Clear every filter, next to the drop-down.
             if ui
-                .button(icons::BROOM)
+                .button(icons::alone(ui, icons::BROOM))
                 .on_hover_text(t("tip.clear_filters"))
                 .clicked()
             {
@@ -161,7 +161,7 @@ impl LogViewerApp {
                 self.active_apply_custom();
             }
             if ui
-                .button(icons::PLAY)
+                .button(icons::alone(ui, icons::PLAY))
                 .on_hover_text(t("regex.apply_tip"))
                 .clicked()
             {
@@ -236,7 +236,8 @@ impl LogViewerApp {
             pick: None,
         };
         let total = out.counter.1;
-        style::icon_combo(ui, "search_history", icons::FILTER, |ui| {
+        let icon = icons::alone(ui, icons::FILTER);
+        style::icon_combo(ui, "search_history", icon, |ui| {
             let f = &mut self.tabs[i].filter;
             out.changed |= style::toggle_label(ui, &mut f.use_regex, t("filter.regex"))
                 .on_hover_text(t("tip.regex"))
@@ -261,6 +262,7 @@ impl LogViewerApp {
                     (false, icons::EXPAND_LESS, "search.prev_tip"),
                     (true, icons::EXPAND_MORE, "search.next_tip"),
                 ] {
+                    let icon = icons::alone(ui, icon);
                     if ui
                         .add_enabled_ui(can_step, |ui| ui.add_sized(size, egui::Button::new(icon)))
                         .inner
@@ -320,7 +322,7 @@ impl LogViewerApp {
     fn alert_ui(&mut self, ui: &mut egui::Ui, i: usize) {
         let mut alert = self.tabs[i].alert_pattern.clone();
         let invalid = self.tabs[i].alert_invalid();
-        let mut icon = egui::RichText::new(icons::ALARM);
+        let mut icon = icons::alone(ui, icons::ALARM);
         if invalid {
             icon = icon.color(style::theme(ui).danger);
         } else if !alert.trim().is_empty() {

@@ -238,7 +238,7 @@ impl ProfileManager {
                 let last = profiles.len().saturating_sub(1);
                 let can_up = self.selected.is_some_and(|i| i > 0);
                 if ui
-                    .add_enabled(can_up, egui::Button::new(icons::ARROW_UP))
+                    .add_enabled(can_up, egui::Button::new(icons::alone(ui, icons::ARROW_UP)))
                     .on_hover_text(t("pm.move_up"))
                     .clicked()
                 {
@@ -248,7 +248,7 @@ impl ProfileManager {
                 if ui
                     .add_enabled(
                         can_down,
-                        egui::Button::new(icons::ARROW_DOWN),
+                        egui::Button::new(icons::alone(ui, icons::ARROW_DOWN)),
                     )
                     .on_hover_text(t("pm.move_down"))
                     .clicked()
